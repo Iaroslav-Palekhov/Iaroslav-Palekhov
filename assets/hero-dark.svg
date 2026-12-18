@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="846" height="300" viewBox="0 0 846 300" role="img" aria-label="iaroslav-palekhov — Classic Desktop OS Profile">
+  <title>iaroslav-palekhov — Classic Desktop OS</title>
+  <defs>
+    <pattern id="bayer-cos-dark" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#121318"/>
+      <rect x="0" y="0" width="1" height="1" fill="#2D303A"/>
+      <rect x="2" y="2" width="1" height="1" fill="#2D303A"/>
+      <rect x="2" y="0" width="1" height="1" fill="#2D303A" opacity="0.45"/>
+      <rect x="0" y="2" width="1" height="1" fill="#2D303A" opacity="0.45"/>
+    </pattern>
+  </defs>
+  <style>
+    @keyframes cursorTick_cos-dark {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+    @keyframes portraitRefresh_cos-dark {
+      0%, 96%, 100% { opacity: 1; }
+      97%, 99% { opacity: 0.72; }
+    }
+    .cur-cos-dark { animation: cursorTick_cos-dark 1.3s steps(1, end) infinite; }
+    .ava-cos-dark { animation: portraitRefresh_cos-dark 9s steps(1, end) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .cur-cos-dark, .ava-cos-dark { animation: none !important; }
+    }
+  </style>
+
+  <!-- 1-bit Bayer Dot-Dither Desktop Backdrop -->
+  <rect x="0.5" y="0.5" width="845" height="299" fill="url(#bayer-cos-dark)" stroke="#D8D8D2" stroke-width="1.2" shape-rendering="crispEdges"/>
+
+  <!-- Top OS Menu Bar -->
+  <rect x="1" y="1" width="844" height="24" fill="#202229" shape-rendering="crispEdges"/>
+  <line x1="1" y1="25.5" x2="845" y2="25.5" stroke="#D8D8D2" stroke-width="1.2"/>
+  <g shape-rendering="crispEdges"><path fill="#F1F1EE" d="M16 6h10v2h-10zM14 8h2v2h-2zM26 8h2v2h-2zM14 10h2v2h-2zM18 10h2v2h-2zM22 10h2v2h-2zM26 10h2v2h-2zM14 12h2v2h-2zM26 12h2v2h-2zM14 14h2v2h-2zM18 14h6v2h-6zM26 14h2v2h-2zM14 16h14v2h-14zM18 18h6v2h-6z"/><path fill="#60A5FA" d="M16 8h10v2h-10zM16 10h2v2h-2zM20 10h2v2h-2zM24 10h2v2h-2zM16 12h10v2h-10zM16 14h2v2h-2zM24 14h2v2h-2z"/></g>
+  <text x="38" y="17" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#F1F1EE">File</text>
+  <text x="76" y="17" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#F1F1EE">Edit</text>
+  <text x="115" y="17" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#F1F1EE">View</text>
+  <text x="158" y="17" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700" fill="#F1F1EE">Special</text>
+
+  <text x="818" y="17" text-anchor="end" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="10" font-weight="700" fill="#BCBCC4">NeXTSTEP 3.3 · zsh · linux</text>
+  <rect x="826" y="9" width="7" height="7" fill="#4ADE80" shape-rendering="crispEdges"/>
+
+  <!-- Elevated "About This Developer" Window + Crisp 3px Hard Shadow -->
+  <rect x="21" y="39" width="807" height="248" fill="#07080B" shape-rendering="crispEdges"/>
+  <rect x="18" y="36" width="807" height="248" fill="#202229" stroke="#D8D8D2" stroke-width="1.5" shape-rendering="crispEdges"/>
+
+  <!-- 6-Line Pin-Stripe Window Titlebar -->
+  <rect x="19" y="37" width="805" height="23" fill="#17181D" shape-rendering="crispEdges"/>
+  <path fill="#868792" opacity="0.72" shape-rendering="crispEdges" d="M24 43h795v1h-795zM24 45h795v1h-795zM24 47h795v1h-795zM24 49h795v1h-795zM24 51h795v1h-795zM24 53h795v1h-795z"/>
+  <line x1="18" y1="60.5" x2="825" y2="60.5" stroke="#D8D8D2" stroke-width="1.2"/>
+
+  <!-- Top-Left Classic Square Close Box -->
+  <rect x="25" y="40" width="18" height="17" fill="#17181D" shape-rendering="crispEdges"/>
+  <rect x="28" y="42" width="12" height="12" fill="#202229" stroke="#D8D8D2" stroke-width="1.2" shape-rendering="crispEdges"/>
+
+  <!-- Top-Right Classic Zoom Box -->
+  <rect x="799" y="40" width="18" height="17" fill="#17181D" shape-rendering="crispEdges"/>
+  <rect x="802" y="42" width="12" height="12" fill="#202229" stroke="#D8D8D2" stroke-width="1.2" shape-rendering="crispEdges"/>
+  <rect x="802" y="42" width="7" height="7" fill="none" stroke="#D8D8D2" stroke-width="1" shape-rendering="crispEdges"/>
+
+  <!-- Centered Masked Title Plaque -->
+  <rect x="311" y="39" width="220" height="19" fill="#17181D" shape-rendering="crispEdges"/>
+  <text x="421" y="52.5" text-anchor="middle" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="11" font-weight="700" fill="#F1F1EE">About This Developer</text>
+
+  <!-- Left Developer Identity Panel -->
+  <rect x="36" y="71" width="90" height="18" fill="#60A5FA" shape-rendering="crispEdges"/>
+  <text x="81" y="83.5" text-anchor="middle" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="9.5" font-weight="700" fill="#111318">PROFILE OS</text>
+  <text x="136" y="83.5" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="10.5" font-weight="700" fill="#BCBCC4">@iaroslav-palekhov  ·  Python · Kotlin · HTML5</text>
+
+  <text x="38" y="129" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="32" font-weight="800" fill="#383B46">IAROSLAV-PALEKHOV</text>
+  <text x="36" y="127" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="32" font-weight="800" fill="#F1F1EE">IAROSLAV-PALEKHOV</text>
+  <text x="36" y="152" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#BCBCC4">Linux · mobile · web developer</text>
+
+  <!-- Classic Recessed System Info Well -->
+  <rect x="36" y="166" width="568" height="34" fill="#17181D" stroke="#D8D8D2" stroke-width="1.1" shape-rendering="crispEdges"/>
+  <line x1="37" y1="167.5" x2="603" y2="167.5" stroke="#383B46" stroke-width="1"/>
+  <text x="48" y="187" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="10.8" font-weight="700" fill="#F1F1EE"><tspan fill="#60A5FA">ROM:</tspan> Python · Kotlin · HTML5</text>
+  <rect class="cur-cos-dark" x="221.6" y="176" width="7" height="14" fill="#60A5FA" shape-rendering="crispEdges"/>
+
+  <!-- Right Framed 24x24 Real Avatar Portrait Slot -->
+  <rect x="634" y="71" width="172" height="133" fill="#17181D" stroke="#D8D8D2" stroke-width="1.2" shape-rendering="crispEdges"/>
+  <rect x="668" y="78" width="104" height="104" fill="#202229" stroke="#D8D8D2" stroke-width="1" shape-rendering="crispEdges"/>
+  <g class="ava-cos-dark"><g shape-rendering="crispEdges"><path fill="#f0f0f0" d="M672 82h96v4h-96zM672 86h96v4h-96zM672 90h8v4h-8zM712 90h16v4h-16zM760 90h8v4h-8zM672 94h8v4h-8zM712 94h16v4h-16zM760 94h8v4h-8zM672 98h8v4h-8zM712 98h16v4h-16zM760 98h8v4h-8zM672 102h8v4h-8zM712 102h16v4h-16zM760 102h8v4h-8zM672 106h8v4h-8zM712 106h16v4h-16zM760 106h8v4h-8zM672 110h8v4h-8zM712 110h16v4h-16zM760 110h8v4h-8zM672 114h8v4h-8zM712 114h16v4h-16zM760 114h8v4h-8zM672 118h8v4h-8zM712 118h16v4h-16zM760 118h8v4h-8zM672 122h40v4h-40zM728 122h40v4h-40zM672 126h40v4h-40zM728 126h40v4h-40zM672 130h40v4h-40zM728 130h40v4h-40zM672 134h40v4h-40zM728 134h40v4h-40zM672 138h24v4h-24zM744 138h24v4h-24zM672 142h24v4h-24zM744 142h24v4h-24zM672 146h24v4h-24zM744 146h24v4h-24zM672 150h24v4h-24zM744 150h24v4h-24zM672 154h24v4h-24zM744 154h24v4h-24zM672 158h24v4h-24zM744 158h24v4h-24zM672 162h24v4h-24zM744 162h24v4h-24zM672 166h24v4h-24zM744 166h24v4h-24zM672 170h96v4h-96zM672 174h96v4h-96z"/><path fill="#6c80cc" d="M680 90h32v4h-32zM728 90h32v4h-32zM680 94h32v4h-32zM728 94h32v4h-32zM680 98h32v4h-32zM728 98h32v4h-32zM680 102h32v4h-32zM728 102h32v4h-32zM680 106h32v4h-32zM728 106h32v4h-32zM680 110h32v4h-32zM728 110h32v4h-32zM680 114h32v4h-32zM728 114h32v4h-32zM680 118h32v4h-32zM728 118h32v4h-32zM712 122h16v4h-16zM712 126h16v4h-16zM712 130h16v4h-16zM712 134h16v4h-16zM696 138h48v4h-48zM696 142h48v4h-48zM696 146h48v4h-48zM696 150h48v4h-48zM696 154h48v4h-48zM696 158h48v4h-48zM696 162h48v4h-48zM696 166h48v4h-48z"/></g></g>
+  <text x="714" y="197" text-anchor="middle" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="9.2" font-weight="700" fill="#BCBCC4">USER_ICON.PICT</text>
+  <rect class="cur-cos-dark" x="767" y="189" width="5" height="9" fill="#60A5FA" shape-rendering="crispEdges"/>
+
+  <!-- Bottom 4 Classic Memory / Disk Stat Bars (real GitHub data) -->
+  <line x1="18" y1="216.5" x2="825" y2="216.5" stroke="#D8D8D2" stroke-width="1.2"/>
+  <rect x="19" y="217" width="805" height="66" fill="#17181D" shape-rendering="crispEdges"/>
+  <text x="33" y="234" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="9.2" font-weight="700" fill="#BCBCC4">FLAGSHIP APPS</text>
+  <text x="206" y="234" text-anchor="end" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="11.5" font-weight="800" fill="#F1F1EE">04</text>
+  <rect x="33" y="244" width="173" height="12" fill="#202229" stroke="#D8D8D2" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="76.5" y1="245" x2="76.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="119.5" y1="245" x2="119.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="162.5" y1="245" x2="162.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/>
+  <rect x="35" y="246" width="161" height="8" fill="#60A5FA" shape-rendering="crispEdges"/>
+  <text x="33" y="272" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" fill="#BCBCC4">proton-chat · zipovich · YTdl…</text>
+  <line x1="220.5" y1="217" x2="220.5" y2="283" stroke="#383B46" stroke-width="1"/>
+  <text x="234" y="234" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="9.2" font-weight="700" fill="#BCBCC4">PUBLIC REPOS</text>
+  <text x="407" y="234" text-anchor="end" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="11.5" font-weight="800" fill="#F1F1EE">20</text>
+  <rect x="234" y="244" width="173" height="12" fill="#202229" stroke="#D8D8D2" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="277.5" y1="245" x2="277.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="320.5" y1="245" x2="320.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="363.5" y1="245" x2="363.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/>
+  <rect x="236" y="246" width="84" height="8" fill="#4ADE80" shape-rendering="crispEdges"/>
+  <text x="234" y="272" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" fill="#BCBCC4">own repositories · non-fork</text>
+  <line x1="421.5" y1="217" x2="421.5" y2="283" stroke="#383B46" stroke-width="1"/>
+  <text x="435" y="234" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="9.2" font-weight="700" fill="#BCBCC4">TOTAL STARS</text>
+  <text x="608" y="234" text-anchor="end" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="11.5" font-weight="800" fill="#F1F1EE">05</text>
+  <rect x="435" y="244" width="173" height="12" fill="#202229" stroke="#D8D8D2" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="478.5" y1="245" x2="478.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="521.5" y1="245" x2="521.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="564.5" y1="245" x2="564.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/>
+  <rect x="437" y="246" width="17" height="8" fill="#F87171" shape-rendering="crispEdges"/>
+  <text x="435" y="272" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" fill="#BCBCC4">across all repositories</text>
+  <line x1="622.5" y1="217" x2="622.5" y2="283" stroke="#383B46" stroke-width="1"/>
+  <text x="636" y="234" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="9.2" font-weight="700" fill="#BCBCC4">LANGUAGES</text>
+  <text x="810" y="234" text-anchor="end" font-family="'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace" font-size="11.5" font-weight="800" fill="#F1F1EE">06</text>
+  <rect x="636" y="244" width="174" height="12" fill="#202229" stroke="#D8D8D2" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="679.5" y1="245" x2="679.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="723.5" y1="245" x2="723.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/><line x1="766.5" y1="245" x2="766.5" y2="255" stroke="#383B46" stroke-width="1" opacity="0.65"/>
+  <rect x="638" y="246" width="73" height="8" fill="#FACC15" shape-rendering="crispEdges"/>
+  <text x="636" y="272" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" fill="#BCBCC4">HTML · Python · Kotlin</text>
+</svg>
