@@ -1,8 +1,11 @@
-name: Update Profile SVGs
+name: Update Profile & Contribution Snake
 
+# One schedule drives everything: this workflow rebuilds the profile SVGs and
+# then calls gitskins-widgets.yml for the contribution snake.
 on:
   schedule:
-    - cron: "0 2 * * *"
+    # Every Monday at 03:00 UTC. For daily updates use: "0 3 * * *"
+    - cron: "0 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -36,10 +39,19 @@ jobs:
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md assets/
+          [ -f README.md ] && git add README.md || true
+          [ -d assets ] && git add assets || true
           if git diff --cached --quiet; then
             echo "No profile changes to commit"
           else
             git commit -m "chore: auto-update profile SVGs"
             git push
           fi
+
+  update-live-widgets:
+    # Runs after the profile commit, so the snake job checks out an up-to-date branch.
+    needs: update-profile
+    uses: ./.github/workflows/gitskins-widgets.yml
+    permissions:
+      contents: write
+    secrets: inherit

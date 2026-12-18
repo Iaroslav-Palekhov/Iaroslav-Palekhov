@@ -1,8 +1,8 @@
-name: Update Live Widgets (Contribution Snake)
+name: Update Contribution Snake
 
+# Called by update-profile.yml (workflow_call); can also be run manually.
 on:
-  schedule:
-    - cron: "0 3 * * *"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
 
       - name: Generate theme-matched contribution snake (zero pip deps)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           # Account-agnostic: --username defaults to the repository owner,
           # so this works on any GitHub account without editing the script.
@@ -40,10 +40,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/live-*.svg
-          if git diff --cached --quiet; then
-            echo "No live widget changes"
+          if compgen -G "assets/live-*.svg" > /dev/null; then
+            git add assets/live-*.svg
+            if git diff --cached --quiet; then
+              echo "No live widget changes"
+            else
+              git commit -m "chore: refresh contribution snake"
+              git push
+            fi
           else
-            git commit -m "chore: refresh contribution snake"
-            git push
+            echo "No snake SVG produced"
           fi
