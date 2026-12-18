@@ -1,0 +1,919 @@
+#!/usr/bin/env python3
+"""Classic Desktop OS profile generator (personalized).
+
+Theme: GitSkins `classic-desktop-os` — Light = Classic Macintosh System 7 /
+Platinum, Dark = NeXTSTEP Midnight Workstation.
+
+Reads the real account from the public GitHub API, pixelizes the real avatar into a
+crisp 24x24 vector portrait, and regenerates into the repository root:
+  README.md
+  assets/hero-{light,dark}.svg          846x300
+  assets/btn-*-{light,dark}.svg         height="30"
+  assets/sec-*-{light,dark}.svg         846x40
+  assets/card-*-{light,dark}.svg        417x196
+
+Every SVG is strict-XML validated and GitHub-safe (no <script>, no on*=, no external
+<image href="http...">, @keyframes guarded by prefers-reduced-motion).
+"""
+
+from __future__ import annotations
+
+import html
+import io
+import json
+import urllib.request
+from pathlib import Path
+import xml.etree.ElementTree as ET
+from PIL import Image
+
+# --------------------------------------------------------------------------- #
+# Personalization                                                             #
+# --------------------------------------------------------------------------- #
+USERNAME = "iaroslav-palekhov"
+ROLE = "Linux · mobile · web developer"
+FOCUS = "Python · Kotlin · HTML5"
+STACK = "Python · Kotlin · HTML5"
+SHELL_ENV = "zsh · linux"
+# Optional: display name shown on the desktop. Empty = GitHub profile name,
+# falling back to @USERNAME.
+DISPLAY_NAME = ""
+
+ROOT = Path(__file__).resolve().parents[2]
+ASSETS = ROOT / "assets"
+
+FONT_MONO = "'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace"
+FONT_SANS = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+
+PALETTES = {
+    "light": {
+        "bg": "#E6E5DF",
+        "surface": "#FFFFFF",
+        "ink": "#111111",
+        "sub": "#3B3B3F",
+        "muted": "#6B6B72",
+        "border": "#111111",
+        "borderSoft": "#B8B7B0",
+        "accent": "#2455C8",
+        "accentFg": "#FFFFFF",
+        "secondary": "#C93B2B",
+        "tertiary": "#1E824C",
+        "highlight": "#C98A00",
+        "patternBg": "#DCDAD2",
+        "patternFg": "#9C9A92",
+    },
+    "dark": {
+        "bg": "#17181D",
+        "surface": "#202229",
+        "ink": "#F1F1EE",
+        "sub": "#BCBCC4",
+        "muted": "#868792",
+        "border": "#D8D8D2",
+        "borderSoft": "#383B46",
+        "accent": "#60A5FA",
+        "accentFg": "#111318",
+        "secondary": "#F87171",
+        "tertiary": "#4ADE80",
+        "highlight": "#FACC15",
+        "patternBg": "#121318",
+        "patternFg": "#2D303A",
+    },
+}
+
+# --------------------------------------------------------------------------- #
+# 12x12 Bespoke Classic Desktop App Icons (chosen per repository)             #
+# --------------------------------------------------------------------------- #
+APP_ICONS: dict[str, list[str]] = {
+    # classic 3.5" floppy disk
+    "floppy": [
+        "AAAAAAAAAA..",
+        "ABCCBBBCCAA.",
+        "ABCCBBBCCBAA",
+        "ABCCCCCCCBBA",
+        "ABBBBBBBBBBA",
+        "ABBBBBBBBBBA",
+        "ABCCCCCCCCBA",
+        "ABCBBBBBCCBA",
+        "ABCCCCCCCCBA",
+        "ABCBBBBBBCBA",
+        "ABCCCCCCCCBA",
+        "AAAAAAAAAAAA",
+    ],
+    # classic app window
+    "window": [
+        "AAAAAAAAAAAA",
+        "ABBBBBBBBBBA",
+        "AAAAAAAAAAAA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "AAAAAAAAAAAA",
+    ],
+    # isometric workstation cube
+    "cube": [
+        "....AAAA....",
+        "..AACCCCAA..",
+        ".ACCCCCCCCA.",
+        "ACCCCCCCCCCA",
+        "AABBBAAACCAA",
+        "ABBBBBABCCCA",
+        "ABBBBBABCCCA",
+        "ABBBBBABCCCA",
+        "ABBBBBABCCCA",
+        ".AABBBACCAA.",
+        "...AABBAA...",
+        "....AAAA....",
+    ],
+    # smiling desktop companion monitor (Happy Mac)
+    "pet": [
+        ".AAAAAAAAAA.",
+        "ABBBBBBBBBBA",
+        "ABCCCCCCCCBA",
+        "ABCCACCACCBA",
+        "ABCCACCACCBA",
+        "ABCCCCACCCBA",
+        "ABCCCCCCCCBA",
+        "ABCACCCCACBA",
+        "ABCCAAAACCBA",
+        "ABBBBBBBBBBA",
+        "..ABBBBBBA..",
+        ".AAAAAAAAAA.",
+    ],
+    # chat bubble
+    "chat": [
+        "...AAAAAA...",
+        ".AABBBBBBAA.",
+        "ABBBBBBBBBBA",
+        "ABBBBBBBBBBA",
+        "ABCBBCBBCBBA",
+        "ABBBBBBBBBBA",
+        "ABBBBBBBBBBA",
+        ".ABBBBBBBBA.",
+        "..ABBBBBBA..",
+        "...AAABAA...",
+        "....AA......",
+        "............",
+    ],
+    # archive / compression box with zipper teeth
+    "archive": [
+        "AAAAAAAAAAAA",
+        "ABBBBBBBBBBA",
+        "ABBBBCBBBBBA",
+        "ABBBBCCBBBBA",
+        "ABBBBCBBBBBA",
+        "ABBBBCCBBBBA",
+        "ABBBBCBBBBBA",
+        "ABBBBCCBBBBA",
+        "ABBBBCBBBBBA",
+        "ABBBBBBBBBBA",
+        "AAAAAAAAAAAA",
+        "............",
+    ],
+    # film / play media
+    "film": [
+        "AAAAAAAAAAAA",
+        "ABBBBBBBBBBA",
+        "ABBBBBBBBBBA",
+        "ABBBBCCBBBBA",
+        "ABBBBBCCBBBA",
+        "ABBBBBBCCBBA",
+        "ABBBBBBCCBBA",
+        "ABBBBBCCBBBA",
+        "ABBBBCCBBBBA",
+        "ABBBBBBBBBBA",
+        "ABBBBBBBBBBA",
+        "AAAAAAAAAAAA",
+    ],
+    # CPU chip
+    "chip": [
+        "..A......A..",
+        "..A......A..",
+        "AAAAAAAAAAAA",
+        "ABBBBBBBBBBA",
+        "ABBCCCCCCBBA",
+        "ABBCCCCCCBBA",
+        "ABBCCCCCCBBA",
+        "ABBCCCCCCBBA",
+        "ABBBBBBBBBBA",
+        "AAAAAAAAAAAA",
+        "..A......A..",
+        "..A......A..",
+    ],
+    # terminal window with prompt
+    "terminal": [
+        "AAAAAAAAAAAA",
+        "ABBBBBBBBBBA",
+        "AAAAAAAAAAAA",
+        "ACCCCCCCCCCA",
+        "ACCBBCCCCCCA",
+        "ACCBBCCCCCCA",
+        "ACCCCCCCCBCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "ACCCCCCCCCCA",
+        "AAAAAAAAAAAA",
+        "............",
+    ],
+    # document page
+    "document": [
+        "..AAAAAA....",
+        "..ABBBBBA...",
+        "..ABBBBBA...",
+        "..ABAAABA...",
+        "..ABBBBBA...",
+        "..ABAAABA...",
+        "..ABBBBBA...",
+        "..ABAAABA...",
+        "..ABBBBBA...",
+        "..ABBBBBA...",
+        "..AAAAAA....",
+        "............",
+    ],
+}
+
+for _k, _g in APP_ICONS.items():
+    assert len(_g) == 12 and all(len(r) == 12 for r in _g), f"Bad 12x12 icon: {_k}"
+
+# 12x12 icon -> caption shown under the icon well
+ICON_KIND = {
+    "floppy": "SYSTEM DISK",
+    "window": "WEB APP",
+    "cube": "3D LAB",
+    "pet": "COMPANION",
+    "chat": "MESSENGER",
+    "archive": "ARCHIVER",
+    "film": "MEDIA TOOL",
+    "chip": "LOW-LEVEL",
+    "terminal": "CLI TOOL",
+    "document": "DOCUMENTS",
+}
+
+# --------------------------------------------------------------------------- #
+# Compact pixel glyphs for menu bar, push buttons & Finder strips             #
+# --------------------------------------------------------------------------- #
+MINI_ICONS: dict[str, list[str]] = {
+    "os_mark": [
+        ".AAAAA.",
+        "ABBBBBA",
+        "ABABABA",
+        "ABBBBBA",
+        "ABAAABA",
+        "AAAAAAA",
+        "..AAA..",
+    ],
+    "arrow": [
+        "..AAAAA",
+        "....AAA",
+        "...AAAA",
+        "..AA.AA",
+        ".AA...A",
+        "AA.....",
+        ".......",
+    ],
+    "window": [
+        "AAAAAAA",
+        "ABBBBBA",
+        "AAAAAAA",
+        "A.....A",
+        "A.BBB.A",
+        "A.....A",
+        "AAAAAAA",
+    ],
+    "disk": [
+        "AAAAAA.",
+        "ABBBAAA",
+        "ABBBBBA",
+        "AAAAAAA",
+        "A.BBB.A",
+        "A.BBB.A",
+        "AAAAAAA",
+    ],
+    "folder": [
+        "AAA....",
+        "AAAAAAA",
+        "ABBBBBA",
+        "ABBBBBA",
+        "ABBBBBA",
+        "ABBBBBA",
+        "AAAAAAA",
+    ],
+    "finder_folder": [
+        "AAAA.....",
+        "AAAAAAAAA",
+        "ABBBBBBBA",
+        "ABBBBDBBA",
+        "ABBBBDBBA",
+        "ABBBBBBBA",
+        "AAAAAAAAA",
+    ],
+}
+
+
+# --------------------------------------------------------------------------- #
+# GitHub data                                                                 #
+# --------------------------------------------------------------------------- #
+def _get(url: str):
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": f"{USERNAME}-classic-desktop-os-profile",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return resp.read()
+
+
+def fetch_profile(username: str) -> dict:
+    user = json.loads(_get(f"https://api.github.com/users/{username}").decode("utf-8"))
+    repos = json.loads(
+        _get(f"https://api.github.com/users/{username}/repos?per_page=100&type=owner").decode("utf-8")
+    )
+    own = [r for r in repos if not r.get("fork") and r["name"].lower() != username.lower()]
+    own.sort(key=lambda r: (-r.get("stargazers_count", 0), r.get("updated_at", "")), reverse=False)
+    own.sort(key=lambda r: (r.get("stargazers_count", 0), r.get("updated_at", "")), reverse=True)
+
+    avatar = user.get("avatar_url") or ""
+    avatar = avatar + ("&s=96" if "?" in avatar else "?s=96")
+    raw_avatar = _get(avatar) if avatar else b""
+
+    languages: dict[str, int] = {}
+    for r in own:
+        lang = r.get("language")
+        if lang:
+            languages[lang] = languages.get(lang, 0) + 1
+    top_langs = [k for k, _ in sorted(languages.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+    return {
+        "user": user,
+        "repos": own,
+        "top": own[:4],
+        "stars": sum(r.get("stargazers_count", 0) for r in own),
+        "public": len(own),
+        "followers": user.get("followers", 0),
+        "languages": top_langs,
+        "avatar_bytes": raw_avatar,
+    }
+
+
+def avatar_pixels(raw: bytes, cell_bg: str, size: int = 24) -> list[list[str]]:
+    """Downsample + color-quantize the real avatar into a 24x24 hex color grid."""
+    rgb = tuple(int(cell_bg[i : i + 2], 16) for i in (1, 3, 5))
+    img = Image.open(io.BytesIO(raw)).convert("RGBA")
+    bg = Image.new("RGBA", img.size, rgb + (255,))
+    img = Image.alpha_composite(bg, img).convert("RGB")
+    small = img.resize((size, size), Image.Resampling.NEAREST).quantize(colors=14).convert("RGB")
+    return [
+        [f"#{small.getpixel((x, y))[0]:02x}{small.getpixel((x, y))[1]:02x}{small.getpixel((x, y))[2]:02x}"
+         for x in range(size)]
+        for y in range(size)
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# Small helpers                                                               #
+# --------------------------------------------------------------------------- #
+def fit(text: str, limit: int) -> str:
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip(" ·,-") + "…"
+
+
+def gauge(value: float, scale: float, floor: float = 0.06, cap: float = 0.95) -> float:
+    """Proportional bar length for an exactly reported value."""
+    if scale <= 0:
+        return floor
+    return max(floor, min(cap, value / scale))
+
+
+def wrap_text(text: str, width: int = 44, lines: int = 2) -> list[str]:
+    clean = " ".join((text or "").split())
+    out: list[str] = []
+    while clean and len(out) < lines:
+        if len(clean) <= width:
+            out.append(clean)
+            clean = ""
+            break
+        cut = clean.rfind(" ", 0, width)
+        if cut <= 0:
+            cut = width
+        out.append(clean[:cut].strip())
+        clean = clean[cut:].strip()
+    if clean:
+        out[-1] = fit(out[-1] + " " + clean, width)
+    return out
+
+
+def pick_icon(repo: dict) -> str:
+    name = repo["name"].lower()
+    lang = (repo.get("language") or "").lower()
+    if any(k in name for k in ("chat", "messeng", "messag", "talk", "bot")):
+        return "chat"
+    if any(k in name for k in ("zip", "arch", "compress", "pack", "rar")):
+        return "archive"
+    if any(k in name for k in ("yt", "dlp", "video", "photo", "film", "media", "360")):
+        return "film"
+    if any(k in name for k in ("machine", "assembl", '"asm', "native", "emu", "vm")):
+        return "chip"
+    if lang in ("c", "c++", "c#", "assembly", "rust"):
+        return "chip"
+    if lang in ("python", "kotlin", "java", "go", "ruby", "php", "perl"):
+        return "terminal"
+    if lang in ("html", "css", "javascript", "typescript", "vue", "svelte"):
+        return "window"
+    return "document"
+
+
+def grid_to_paths(grid: list[str], cmap: dict[str, str], ox: int, oy: int, cell: int) -> str:
+    """Merge horizontal pixel runs by color into compact crisp SVG <path> elements."""
+    by_color: dict[str, list[str]] = {}
+    for r, row in enumerate(grid):
+        c = 0
+        n = len(row)
+        while c < n:
+            sym = row[c]
+            if sym in cmap:
+                start = c
+                while c < n and row[c] == sym:
+                    c += 1
+                rx = ox + start * cell
+                ry = oy + r * cell
+                rw = (c - start) * cell
+                by_color.setdefault(cmap[sym], []).append(f"M{rx} {ry}h{rw}v{cell}h-{rw}z")
+            else:
+                c += 1
+    paths = [f'<path fill="{color}" d="{"".join(segs)}"/>' for color, segs in by_color.items()]
+    return '<g shape-rendering="crispEdges">' + "".join(paths) + "</g>"
+
+
+def pixel_paths(rows: list[list[str]], ox: int, oy: int, cell: int) -> str:
+    """Real avatar: 24x24 hex grid -> merged crisp vector <path> runs."""
+    by_color: dict[str, list[str]] = {}
+    n = len(rows)
+    for r, row in enumerate(rows):
+        c = 0
+        while c < n:
+            color = row[c]
+            start = c
+            while c < n and row[c] == color:
+                c += 1
+            rw = (c - start) * cell
+            by_color.setdefault(color, []).append(
+                f"M{ox + start * cell} {oy + r * cell}h{rw}v{cell}h-{rw}z"
+            )
+    paths = [f'<path fill="{color}" d="{"".join(segs)}"/>' for color, segs in by_color.items()]
+    return '<g shape-rendering="crispEdges">' + "".join(paths) + "</g>"
+
+
+def shadow_color(mode: str, p: dict[str, str]) -> str:
+    return p["border"] if mode == "light" else "#07080B"
+
+
+def pinstripe_lines(x1: int, x2: int, y_start: int, count: int, step: int, color: str, opacity: float = 1.0) -> str:
+    op = f' opacity="{opacity}"' if opacity < 1.0 else ""
+    segs = [f"M{x1} {y_start + i * step}h{x2 - x1}v1h-{x2 - x1}z" for i in range(count)]
+    return f'<path fill="{color}"{op} shape-rendering="crispEdges" d="{"".join(segs)}"/>'
+
+
+# --------------------------------------------------------------------------- #
+# 846x300 Hero desktop                                                        #
+# --------------------------------------------------------------------------- #
+def build_hero(mode: str, p: dict[str, str], d: dict, pixels: list[list[str]]) -> str:
+    w, h = 846, 300
+    uid = f"cos-{mode}"
+    shd = shadow_color(mode, p)
+    stripe_col = p["border"] if mode == "light" else p["muted"]
+    stripe_op = 0.65 if mode == "light" else 0.72
+
+    os_logo = grid_to_paths(MINI_ICONS["os_mark"], {"A": p["ink"], "B": p["accent"]}, 14, 6, 2)
+    portrait = pixel_paths(pixels, 672, 82, 4)
+
+    real_name = (DISPLAY_NAME or d["user"].get("name") or "").strip()
+    name_up = (real_name or USERNAME).upper()
+    name_fs = 38 if len(name_up) <= 14 else (32 if len(name_up) <= 18 else 26)
+    handle_line = fit(f"@{USERNAME}  ·  {FOCUS}", 62)
+    role_line = fit(real_name and f"{ROLE} · {real_name}" or ROLE, 82)
+    rom_line = fit(STACK, 76)
+
+    names = [r["name"] for r in d["top"]]
+    stats = [
+        ("FLAGSHIP APPS", f"{len(d['top']):02d}", gauge(len(d["top"]), 4, 0.1), p["accent"], fit(" · ".join(names), 30)),
+        ("PUBLIC REPOS", f"{d['public']:02d}", gauge(d["public"], 40), p["tertiary"], "own repositories · non-fork"),
+        ("TOTAL STARS", f"{d['stars']:02d}", gauge(d["stars"], 50), p["secondary"], "across all repositories"),
+        ("LANGUAGES", f"{len(d['languages']):02d}", gauge(len(d["languages"]), 14), p["highlight"], fit(" · ".join(d["languages"][:3]) or "—", 30)),
+    ]
+
+    col_starts = [19, 220, 421, 622]
+    col_widths = [201, 201, 201, 202]
+    stats_svg: list[str] = []
+    for idx, (lbl, val, ratio, bar_col, sub) in enumerate(stats):
+        cx, cw = col_starts[idx], col_widths[idx]
+        if idx > 0:
+            stats_svg.append(
+                f'  <line x1="{cx}.5" y1="217" x2="{cx}.5" y2="283" stroke="{p["borderSoft"]}" stroke-width="1"/>'
+            )
+        bar_x = cx + 14
+        bar_w = cw - 28
+        fill_w = max(8, int(round((bar_w - 4) * ratio)))
+        ticks = "".join(
+            f'<line x1="{bar_x + int(bar_w * f)}.5" y1="245" x2="{bar_x + int(bar_w * f)}.5" y2="255" '
+            f'stroke="{p["borderSoft"]}" stroke-width="1" opacity="0.65"/>'
+            for f in (0.25, 0.5, 0.75)
+        )
+        stats_svg.append(
+            f'  <text x="{bar_x}" y="234" font-family="{FONT_MONO}" font-size="9.2" font-weight="700" fill="{p["sub"]}">{html.escape(lbl)}</text>\n'
+            f'  <text x="{cx + cw - 14}" y="234" text-anchor="end" font-family="{FONT_MONO}" font-size="11.5" font-weight="800" fill="{p["ink"]}">{html.escape(val)}</text>\n'
+            f'  <rect x="{bar_x}" y="244" width="{bar_w}" height="12" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1" shape-rendering="crispEdges"/>\n'
+            f'  {ticks}\n'
+            f'  <rect x="{bar_x + 2}" y="246" width="{fill_w}" height="8" fill="{bar_col}" shape-rendering="crispEdges"/>\n'
+            f'  <text x="{bar_x}" y="272" font-family="{FONT_SANS}" font-size="10" fill="{p["sub"]}">{html.escape(sub)}</text>'
+        )
+
+    os_label = "System 7.5" if mode == "light" else "NeXTSTEP 3.3"
+    cur_x = min(48 + len(f"ROM: {rom_line}") * 6.2, 584)
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(USERNAME)} — Classic Desktop OS Profile">
+  <title>{html.escape(USERNAME)} — Classic Desktop OS</title>
+  <defs>
+    <pattern id="bayer-{uid}" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="{p["patternBg"]}"/>
+      <rect x="0" y="0" width="1" height="1" fill="{p["patternFg"]}"/>
+      <rect x="2" y="2" width="1" height="1" fill="{p["patternFg"]}"/>
+      <rect x="2" y="0" width="1" height="1" fill="{p["patternFg"]}" opacity="0.45"/>
+      <rect x="0" y="2" width="1" height="1" fill="{p["patternFg"]}" opacity="0.45"/>
+    </pattern>
+  </defs>
+  <style>
+    @keyframes cursorTick_{uid} {{
+      0%, 49% {{ opacity: 1; }}
+      50%, 100% {{ opacity: 0.15; }}
+    }}
+    @keyframes portraitRefresh_{uid} {{
+      0%, 96%, 100% {{ opacity: 1; }}
+      97%, 99% {{ opacity: 0.72; }}
+    }}
+    .cur-{uid} {{ animation: cursorTick_{uid} 1.3s steps(1, end) infinite; }}
+    .ava-{uid} {{ animation: portraitRefresh_{uid} 9s steps(1, end) infinite; }}
+    @media (prefers-reduced-motion: reduce) {{
+      .cur-{uid}, .ava-{uid} {{ animation: none !important; }}
+    }}
+  </style>
+
+  <!-- 1-bit Bayer Dot-Dither Desktop Backdrop -->
+  <rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" fill="url(#bayer-{uid})" stroke="{p["border"]}" stroke-width="1.2" shape-rendering="crispEdges"/>
+
+  <!-- Top OS Menu Bar -->
+  <rect x="1" y="1" width="{w - 2}" height="24" fill="{p["surface"]}" shape-rendering="crispEdges"/>
+  <line x1="1" y1="25.5" x2="{w - 1}" y2="25.5" stroke="{p["border"]}" stroke-width="1.2"/>
+  {os_logo}
+  <text x="38" y="17" font-family="{FONT_SANS}" font-size="11.5" font-weight="700" fill="{p["ink"]}">File</text>
+  <text x="76" y="17" font-family="{FONT_SANS}" font-size="11.5" font-weight="700" fill="{p["ink"]}">Edit</text>
+  <text x="115" y="17" font-family="{FONT_SANS}" font-size="11.5" font-weight="700" fill="{p["ink"]}">View</text>
+  <text x="158" y="17" font-family="{FONT_SANS}" font-size="11.5" font-weight="700" fill="{p["ink"]}">Special</text>
+
+  <text x="818" y="17" text-anchor="end" font-family="{FONT_MONO}" font-size="10" font-weight="700" fill="{p["sub"]}">{os_label} · {html.escape(SHELL_ENV)}</text>
+  <rect x="826" y="9" width="7" height="7" fill="{p["tertiary"]}" shape-rendering="crispEdges"/>
+
+  <!-- Elevated "About This Developer" Window + Crisp 3px Hard Shadow -->
+  <rect x="21" y="39" width="807" height="248" fill="{shd}" shape-rendering="crispEdges"/>
+  <rect x="18" y="36" width="807" height="248" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1.5" shape-rendering="crispEdges"/>
+
+  <!-- 6-Line Pin-Stripe Window Titlebar -->
+  <rect x="19" y="37" width="805" height="23" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  {pinstripe_lines(24, 819, 43, 6, 2, stripe_col, stripe_op)}
+  <line x1="18" y1="60.5" x2="825" y2="60.5" stroke="{p["border"]}" stroke-width="1.2"/>
+
+  <!-- Top-Left Classic Square Close Box -->
+  <rect x="25" y="40" width="18" height="17" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <rect x="28" y="42" width="12" height="12" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1.2" shape-rendering="crispEdges"/>
+
+  <!-- Top-Right Classic Zoom Box -->
+  <rect x="799" y="40" width="18" height="17" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <rect x="802" y="42" width="12" height="12" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1.2" shape-rendering="crispEdges"/>
+  <rect x="802" y="42" width="7" height="7" fill="none" stroke="{p["border"]}" stroke-width="1" shape-rendering="crispEdges"/>
+
+  <!-- Centered Masked Title Plaque -->
+  <rect x="311" y="39" width="220" height="19" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <text x="421" y="52.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{p["ink"]}">About This Developer</text>
+
+  <!-- Left Developer Identity Panel -->
+  <rect x="36" y="71" width="90" height="18" fill="{p["accent"]}" shape-rendering="crispEdges"/>
+  <text x="81" y="83.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" font-weight="700" fill="{p["accentFg"]}">PROFILE OS</text>
+  <text x="136" y="83.5" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" fill="{p["sub"]}">{html.escape(handle_line)}</text>
+
+  <text x="38" y="129" font-family="{FONT_MONO}" font-size="{name_fs}" font-weight="800" fill="{p["borderSoft"]}">{html.escape(name_up)}</text>
+  <text x="36" y="127" font-family="{FONT_MONO}" font-size="{name_fs}" font-weight="800" fill="{p["ink"]}">{html.escape(name_up)}</text>
+  <text x="36" y="152" font-family="{FONT_SANS}" font-size="13" font-weight="600" fill="{p["sub"]}">{html.escape(role_line)}</text>
+
+  <!-- Classic Recessed System Info Well -->
+  <rect x="36" y="166" width="568" height="34" fill="{p["bg"]}" stroke="{p["border"]}" stroke-width="1.1" shape-rendering="crispEdges"/>
+  <line x1="37" y1="167.5" x2="603" y2="167.5" stroke="{p["borderSoft"]}" stroke-width="1"/>
+  <text x="48" y="187" font-family="{FONT_MONO}" font-size="10.8" font-weight="700" fill="{p["ink"]}"><tspan fill="{p["accent"]}">ROM:</tspan> {html.escape(rom_line)}</text>
+  <rect class="cur-{uid}" x="{cur_x}" y="176" width="7" height="14" fill="{p["accent"]}" shape-rendering="crispEdges"/>
+
+  <!-- Right Framed 24x24 Real Avatar Portrait Slot -->
+  <rect x="634" y="71" width="172" height="133" fill="{p["bg"]}" stroke="{p["border"]}" stroke-width="1.2" shape-rendering="crispEdges"/>
+  <rect x="668" y="78" width="104" height="104" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1" shape-rendering="crispEdges"/>
+  <g class="ava-{uid}">{portrait}</g>
+  <text x="714" y="197" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.2" font-weight="700" fill="{p["sub"]}">USER_ICON.PICT</text>
+  <rect class="cur-{uid}" x="767" y="189" width="5" height="9" fill="{p["accent"]}" shape-rendering="crispEdges"/>
+
+  <!-- Bottom 4 Classic Memory / Disk Stat Bars (real GitHub data) -->
+  <line x1="18" y1="216.5" x2="825" y2="216.5" stroke="{p["border"]}" stroke-width="1.2"/>
+  <rect x="19" y="217" width="805" height="66" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+{chr(10).join(stats_svg)}
+</svg>"""
+
+
+# --------------------------------------------------------------------------- #
+# height="30" push buttons                                                    #
+# --------------------------------------------------------------------------- #
+def build_button(label: str, icon_key: str, primary: bool, mode: str, p: dict[str, str]) -> str:
+    w = max(172, int(len(label) * 7.6) + 62)
+    h = 30
+    shd = shadow_color(mode, p)
+    if primary:
+        glyph = grid_to_paths(MINI_ICONS[icon_key], {"A": p["accentFg"], "B": p["accentFg"]}, 12, 8, 2)
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(label)}">
+  <title>{html.escape(label)}</title>
+  <!-- Classic Double-Border Default-Action Button Ring -->
+  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="5" ry="5" fill="{p["bg"]}" stroke="{p["border"]}" stroke-width="2"/>
+  <rect x="4.5" y="4.5" width="{w - 9}" height="{h - 9}" rx="3" ry="3" fill="{p["accent"]}" stroke="{p["border"]}" stroke-width="1"/>
+  {glyph}
+  <text x="30" y="19" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" fill="{p["accentFg"]}">{html.escape(label)}</text>
+</svg>"""
+
+    glyph = grid_to_paths(MINI_ICONS[icon_key], {"A": p["border"], "B": p["accent"]}, 10, 8, 2)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(label)}">
+  <title>{html.escape(label)}</title>
+  <!-- Hard Stepped Bevel Classic Push Button -->
+  <rect x="3" y="3" width="{w - 4}" height="{h - 4}" rx="3" ry="3" fill="{shd}"/>
+  <rect x="1" y="1" width="{w - 4}" height="{h - 4}" rx="3" ry="3" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1.2"/>
+  <line x1="4" y1="3.5" x2="{w - 7}" y2="3.5" stroke="{p["borderSoft"]}" stroke-width="1"/>
+  {glyph}
+  <text x="29" y="18.5" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" fill="{p["ink"]}">{html.escape(label)}</text>
+  <text x="{w - 11}" y="18.5" text-anchor="end" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" fill="{p["accent"]}">&#8599;</text>
+</svg>"""
+
+
+# --------------------------------------------------------------------------- #
+# 846x40 Finder folder section strips                                         #
+# --------------------------------------------------------------------------- #
+def build_section(badge: str, title: str, right: str, badge_color: str, mode: str, p: dict[str, str]) -> str:
+    w, h = 846, 40
+    shd = shadow_color(mode, p)
+    stripe_col = p["border"] if mode == "light" else p["muted"]
+    stripe_op = 0.55 if mode == "light" else 0.65
+
+    folder = grid_to_paths(MINI_ICONS["finder_folder"], {"A": p["border"], "B": badge_color, "D": p["surface"]}, 18, 12, 2)
+    badge_w = max(84, len(badge) * 7 + 16)
+    title_x = 46 + badge_w + 12
+    left_plaque_w = min(560, title_x + int(len(title) * 7.8) + 18)
+    right_plaque_w = max(148, int(len(right) * 7.2) + 28)
+    right_plaque_x = w - 12 - right_plaque_w
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(title)}">
+  <title>{html.escape(title)}</title>
+  <!-- Hard Shadow + Classic Finder Folder Header Strip -->
+  <rect x="2" y="2" width="{w - 3}" height="{h - 3}" fill="{shd}" shape-rendering="crispEdges"/>
+  <rect x="0.5" y="0.5" width="{w - 3}" height="{h - 3}" fill="{p["bg"]}" stroke="{p["border"]}" stroke-width="1.3" shape-rendering="crispEdges"/>
+  {pinstripe_lines(6, w - 8, 9, 6, 4, stripe_col, stripe_op)}
+
+  <!-- Left Masked Folder + Title Plaque -->
+  <rect x="10" y="5" width="{left_plaque_w}" height="28" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1" shape-rendering="crispEdges"/>
+  {folder}
+  <rect x="44" y="10" width="{badge_w}" height="18" fill="{badge_color}" shape-rendering="crispEdges"/>
+  <text x="{44 + badge_w // 2}" y="22.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" font-weight="700" fill="{p["accentFg"]}">{html.escape(badge)}</text>
+  <text x="{title_x}" y="23" font-family="{FONT_MONO}" font-size="12" font-weight="800" fill="{p["ink"]}">{html.escape(title)}</text>
+
+  <!-- Right Masked Item Count Plaque -->
+  <rect x="{right_plaque_x}" y="5" width="{right_plaque_w}" height="28" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="{right_plaque_x + right_plaque_w // 2}" y="22.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="10" font-weight="700" fill="{p["sub"]}">{html.escape(right)}</text>
+</svg>"""
+
+
+# --------------------------------------------------------------------------- #
+# 417x196 mini app-window project cards                                       #
+# --------------------------------------------------------------------------- #
+def build_card(idx: int, repo: dict, icon_key: str, mode: str, p: dict[str, str]) -> str:
+    w, h = 417, 196
+    shd = shadow_color(mode, p)
+    stripe_col = p["border"] if mode == "light" else p["muted"]
+    stripe_op = 0.65 if mode == "light" else 0.72
+    colors = [p["accent"], p["secondary"], p["tertiary"], p["highlight"]]
+    col = colors[(idx - 1) % 4]
+
+    name = repo["name"]
+    title = name if len(name) <= 16 else (name if len(name) <= 20 else name[:19] + "…")
+    title_fs = 20 if len(title) <= 16 else (16 if len(title) <= 20 else 13)
+    lang = repo.get("language") or "Code"
+    stars = repo.get("stargazers_count", 0)
+    lic = (repo.get("license") or {}).get("spdx_id") or "Public"
+    kind = ICON_KIND[icon_key]
+
+    win_title = f"0{idx} · {name}.app"
+    title_mask_w = max(144, int(len(win_title) * 7.2) + 26)
+    title_mask_x = (w - 3 - title_mask_w) // 2
+
+    icon_svg = grid_to_paths(APP_ICONS[icon_key], {"A": p["border"], "B": col, "C": p["surface"]}, 327, 55, 5)
+
+    desc = repo.get("description") or f"{lang} project on GitHub"
+    lines = wrap_text(desc, 44, 2)
+    line1 = html.escape(lines[0]) if lines else ""
+    line2_svg = (
+        f'<text x="18" y="123" font-family="{FONT_SANS}" font-size="12.2" fill="{p["sub"]}">{html.escape(lines[1])}</text>'
+        if len(lines) > 1
+        else ""
+    )
+
+    tag = fit(f"{lang.upper()} · {kind}", 40)
+    stack = fit(f"{lang} · ★ {stars} · {lic}", 44)
+    path = fit(f"/Applications/{name}.app", 40)
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(name)}">
+  <title>{html.escape(name)} — Classic Desktop App Window</title>
+  <!-- Hard 3px Window Shadow + Mini Application Window -->
+  <rect x="3" y="3" width="{w - 4}" height="{h - 4}" fill="{shd}" shape-rendering="crispEdges"/>
+  <rect x="0.5" y="0.5" width="{w - 4}" height="{h - 4}" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1.4" shape-rendering="crispEdges"/>
+
+  <!-- 6-Line Pin-Stripe Titlebar -->
+  <rect x="1" y="1" width="{w - 5}" height="25" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  {pinstripe_lines(6, w - 9, 8, 6, 2, stripe_col, stripe_op)}
+  <line x1="1" y1="26.5" x2="{w - 4}" y2="26.5" stroke="{p["border"]}" stroke-width="1.2"/>
+
+  <!-- Top-Left Square Close Box -->
+  <rect x="8" y="5" width="17" height="17" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <rect x="11" y="8" width="11" height="11" fill="{p["surface"]}" stroke="{p["border"]}" stroke-width="1.1" shape-rendering="crispEdges"/>
+
+  <!-- Top-Right App Accent Chip -->
+  <rect x="{w - 29}" y="5" width="17" height="17" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <rect x="{w - 26}" y="8" width="11" height="11" fill="{col}" stroke="{p["border"]}" stroke-width="1.1" shape-rendering="crispEdges"/>
+
+  <!-- Centered Masked Title -->
+  <rect x="{title_mask_x}" y="4" width="{title_mask_w}" height="19" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <text x="{(w - 3) // 2}" y="17.5" text-anchor="middle" font-family="{FONT_MONO}" font-size="10" font-weight="700" fill="{p["ink"]}">{html.escape(win_title)}</text>
+
+  <!-- Left Content Area -->
+  <rect x="18" y="42" width="7" height="7" fill="{col}" shape-rendering="crispEdges"/>
+  <text x="31" y="49" font-family="{FONT_MONO}" font-size="9.5" font-weight="700" fill="{p["sub"]}">{html.escape(tag)}</text>
+  <text x="18" y="78" font-family="{FONT_MONO}" font-size="{title_fs}" font-weight="800" fill="{p["ink"]}">{html.escape(title)}</text>
+  <text x="18" y="100" font-family="{FONT_SANS}" font-size="12.2" fill="{p["sub"]}">{line1}</text>
+  {line2_svg}
+  <text x="18" y="149" font-family="{FONT_MONO}" font-size="9.5" font-weight="700" fill="{p["sub"]}">{html.escape(path)}</text>
+
+  <!-- Right 12x12 Pixel App Icon Well -->
+  <rect x="316" y="44" width="82" height="82" fill="{p["bg"]}" stroke="{p["border"]}" stroke-width="1.1" shape-rendering="crispEdges"/>
+  {icon_svg}
+  <text x="357" y="144" text-anchor="middle" font-family="{FONT_MONO}" font-size="8.8" font-weight="700" fill="{p["sub"]}">{html.escape(kind)}</text>
+
+  <!-- Status Footer Bar + Bottom-Right Diagonal Resize Grip Lines -->
+  <line x1="1" y1="164.5" x2="{w - 4}" y2="164.5" stroke="{p["border"]}" stroke-width="1.1"/>
+  <rect x="1" y="165" width="{w - 5}" height="27" fill="{p["bg"]}" shape-rendering="crispEdges"/>
+  <text x="16" y="182" font-family="{FONT_MONO}" font-size="9.8" font-weight="700" fill="{p["sub"]}">STACK: {html.escape(stack)}</text>
+
+  <line x1="{w - 28}.5" y1="165" x2="{w - 28}.5" y2="192" stroke="{p["border"]}" stroke-width="1"/>
+  <line x1="{w - 22}" y1="189" x2="{w - 8}" y2="175" stroke="{p["border"]}" stroke-width="1.2"/>
+  <line x1="{w - 17}" y1="189" x2="{w - 8}" y2="180" stroke="{p["border"]}" stroke-width="1.2"/>
+  <line x1="{w - 12}" y1="189" x2="{w - 8}" y2="185" stroke="{p["border"]}" stroke-width="1.2"/>
+</svg>"""
+
+
+# --------------------------------------------------------------------------- #
+# README                                                                      #
+# --------------------------------------------------------------------------- #
+def picture(light: str, dark: str, alt: str, attr: str) -> str:
+    return (
+        f'<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/{dark}">'
+        f'<img src="./assets/{light}" alt="{html.escape(alt)}" {attr}></picture>'
+    )
+
+
+def write_readme(d: dict, buttons: list[tuple[str, str, str, bool]], cards: list[tuple[str, dict]]) -> None:
+    def pic_pair(light: str, dark: str, alt: str, attr: str) -> str:
+        return picture(light, dark, alt, attr)
+
+    out: list[str] = []
+    out.append(
+        f'<p>\n  <a href="https://github.com/{USERNAME}">\n    '
+        + pic_pair("hero-light.svg", "hero-dark.svg", f"{USERNAME} — Classic Desktop OS GitHub Profile", 'width="100%"')
+        + "\n  </a>\n</p>"
+    )
+
+    btn_html = []
+    for bid, label, url, _primary in buttons:
+        btn_html.append(
+            f'<a href="{url}">'
+            + pic_pair(f"btn-{bid}-light.svg", f"btn-{bid}-dark.svg", label, 'height="30"')
+            + "</a>"
+        )
+    out.append("<p>\n  " + "\n  ".join(btn_html) + "\n</p>")
+
+    out.append(
+        "<p>\n  "
+        + pic_pair("sec-work-light.svg", "sec-work-dark.svg", "Applications — Selected Systems & Active Builds", 'width="100%"')
+        + "\n</p>"
+    )
+
+    row: list[str] = []
+    for cid, repo in cards:
+        row.append(
+            f'<a href="{repo["html_url"]}">'
+            + pic_pair(f"card-{cid}-light.svg", f"card-{cid}-dark.svg", repo["name"] + ".app", 'width="49%"')
+            + "</a>"
+        )
+    for i in range(0, len(row), 2):
+        out.append("<p>\n  " + "&nbsp;".join(row[i : i + 2]) + "\n</p>")
+
+    out.append(
+        "<p>\n  "
+        + pic_pair("sec-activity-light.svg", "sec-activity-dark.svg", "System Log — Daily Contribution Activity", 'width="100%"')
+        + "\n</p>"
+    )
+
+    out.append(
+        '<p>\n  <img src="./assets/gh-space-shooter.gif" alt="Space Shooter contribution activity" width="100%">\n</p>'
+    )
+
+    folders = " · ".join(
+        f'<a href="{r["html_url"]}">{html.escape(r["name"])}</a>' for r in d["repos"][:6]
+    )
+    out.append(
+        f'<sub>Mounted disks: <a href="https://github.com/{USERNAME}">github.com/{USERNAME}</a> · '
+        f'<a href="https://github.com/{USERNAME}?tab=repositories">{d["public"]} public repos</a> · '
+        f'<a href="https://github.com/{USERNAME}?tab=stars">★ {d["stars"]} stars</a> &nbsp;|&nbsp; '
+        f"Desktop folders: {folders}</sub>"
+    )
+
+    (ROOT / "README.md").write_text("\n\n".join(out) + "\n", encoding="utf-8", newline="\n")
+
+
+# --------------------------------------------------------------------------- #
+# main                                                                        #
+# --------------------------------------------------------------------------- #
+def main() -> None:
+    d = fetch_profile(USERNAME)
+    top = d["top"]
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    for stale in ASSETS.glob("*.svg"):
+        stale.unlink()
+
+    buttons = [
+        ("github", f"Finder: @{USERNAME}", f"https://github.com/{USERNAME}", True),
+        ("repos", f"Disk: {d['public']} repositories", f"https://github.com/{USERNAME}?tab=repositories", False),
+        (
+            "top",
+            f"Win: {top[0]['name']}" if top else "Win: overview",
+            top[0]["html_url"] if top else f"https://github.com/{USERNAME}",
+            False,
+        ),
+        ("stars", f"Doc: ★ {d['stars']} stars", f"https://github.com/{USERNAME}?tab=stars", False),
+    ]
+    button_icons = {"github": "arrow", "repos": "disk", "top": "window", "stars": "folder"}
+
+    cards = [(str(i + 1), r) for i, r in enumerate(top)]
+    card_icons = [pick_icon(r) for r in top]
+
+    files: dict[str, str] = {}
+    for mode, pal in PALETTES.items():
+        pixels = avatar_pixels(d["avatar_bytes"], pal["surface"])
+        files[f"hero-{mode}.svg"] = build_hero(mode, pal, d, pixels)
+        files[f"sec-work-{mode}.svg"] = build_section(
+            "APPLICATIONS",
+            "Selected Systems & Active Builds",
+            f"{len(top)} items · 846px",
+            pal["accent"],
+            mode,
+            pal,
+        )
+        files[f"sec-activity-{mode}.svg"] = build_section(
+            "SYSTEM LOG",
+            "Daily Contribution Activity",
+            f"@{USERNAME} · 846px",
+            pal["tertiary"],
+            mode,
+            pal,
+        )
+        for bid, label, _url, primary in buttons:
+            files[f"btn-{bid}-{mode}.svg"] = build_button(label, button_icons[bid], primary, mode, pal)
+        for i, repo in enumerate(top):
+            files[f"card-{i + 1}-{mode}.svg"] = build_card(i + 1, repo, card_icons[i], mode, pal)
+
+    for fname, svg in files.items():
+        ET.fromstring(svg)  # strict XML gate
+        (ASSETS / fname).write_text(svg, encoding="utf-8", newline="\n")
+
+    write_readme(d, buttons, cards)
+    print(
+        f"[classic-desktop-os] {len(files)} SVGs + README.md for @{USERNAME} — "
+        f"{d['public']} repos · {d['stars']} stars · {len(cards)} flagship cards"
+        .encode("ascii", "replace").decode("ascii")
+    )
+
+
+if __name__ == "__main__":
+    main()
