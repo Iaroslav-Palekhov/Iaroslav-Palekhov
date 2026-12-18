@@ -30,7 +30,7 @@ jobs:
         run: |
           # Account-agnostic: --username defaults to the repository owner,
           # so this works on any GitHub account without editing the script.
-          python scripts/generate_live_widgets.py \
+          python .github/scripts/generate_live_widgets.py \
             --username "${{ github.repository_owner }}" \
             --theme "classic-desktop-os" \
             --widgets "contribution-snake:4" \
